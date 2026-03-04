@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard — Email Threat Analyzer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:      #0d0f14;
+            --surface: #13161e;
+            --card:    #181c27;
+            --border:  rgba(255,255,255,0.07);
+            --text:    #e2e8f0;
+            --muted:   #64748b;
+            --green:   #22c55e;
+            --yellow:  #f59e0b;
+            --red:     #ef4444;
+            --accent:  #6366f1;
+            --accent2: #818cf8;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+        header {
+            background:var(--surface); border-bottom:1px solid var(--border);
+            padding:0 48px; display:flex; align-items:center; justify-content:space-between;
+            height:64px; position:sticky; top:0; z-index:100;
+        }
+        .logo { display:flex; align-items:center; gap:12px; }
+        .logo-icon { width:34px; height:34px; background:var(--accent); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:16px; }
+        .logo-text { font-size:18px; font-weight:700; }
+        .logo-sub  { font-size:12px; color:var(--muted); }
+        .header-tag { font-size:12px; color:var(--accent2); background:rgba(99,102,241,0.1); padding:4px 12px; border-radius:20px; border:1px solid rgba(99,102,241,0.2); font-family:'JetBrains Mono',monospace; }
+
+        .container { max-width:1280px; margin:0 auto; padding:40px 32px; display:grid; grid-template-columns:1fr 380px; gap:28px; }
+
+        .card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+        .card-head { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+        .card-title { font-size:13px; font-weight:600; letter-spacing:0.5px; text-transform:uppercase; color:var(--muted); }
+        .card-body  { padding:24px; }
+
+        .tabs { display:flex; gap:4px; padding:4px; background:rgba(255,255,255,0.04); border-radius:8px; margin-bottom:24px; }
+        .tab { flex:1; padding:9px 16px; border:none; background:transparent; color:var(--muted); font-family:'Inter',sans-serif; font-size:13px; font-weight:500; cursor:pointer; border-radius:6px; transition:all 0.2s; }
+        .tab.active { background:var(--accent); color:white; }
+        .tab-panel { display:none; }
+        .tab-panel.active { display:block; }
+
+        .field { margin-bottom:18px; }
+        .field label { display:block; font-size:12px; font-weight:500; color:var(--muted); letter-spacing:0.5px; text-transform:uppercase; margin-bottom:8px; }
+        .field input, .field textarea { width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:12px 14px; color:var(--text); font-family:'Inter',sans-serif; font-size:14px; outline:none; transition:border-color 0.2s; resize:vertical; }
+        .field input:focus, .field textarea:focus { border-color:var(--accent); }
+        .field input::placeholder, .field textarea::placeholder { color:var(--muted); }
+
+        .upload-wrapper { position:relative; }
+        .upload-area { border:2px dashed var(--border); border-radius:10px; padding:40px 24px; text-align:center; cursor:pointer; transition:all 0.2s; }
+        .upload-area:hover { border-color:var(--accent); background:rgba(99,102,241,0.04); }
+        .upload-area .icon { font-size:32px; margin-bottom:12px; }
+        .upload-area p { color:var(--muted); font-size:14px; }
+        .upload-area strong { color:var(--accent2); }
+        .upload-area input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+
+        .btn-scan { width:100%; padding:14px; background:var(--accent); border:none; border-radius:8px; color:white; font-family:'Inter',sans-serif; font-size:14px; font-weight:600; cursor:pointer; transition:all 0.2s; margin-top:8px; }
+        .btn-scan:hover { background:#4f52e8; transform:translateY(-1px); }
+
+        .result-card { margin-bottom:28px; }
+        .score-row { display:flex; align-items:center; gap:20px; margin-bottom:24px; }
+        .score-ring { position:relative; width:100px; height:100px; flex-shrink:0; }
+        .score-ring svg { transform:rotate(-90deg); }
+        .score-num { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; }
+        .score-num .num { font-size:26px; font-weight:700; line-height:1; }
+        .score-num .max { font-size:11px; color:var(--muted); }
+        .verdict-block { flex:1; }
+        .verdict-badge { display:inline-flex; align-items:center; gap:8px; padding:8px 18px; border-radius:6px; font-size:15px; font-weight:700; letter-spacing:1px; margin-bottom:10px; }
+        .verdict-badge.phishing   { background:rgba(239,68,68,0.15);  color:var(--red);    border:1px solid rgba(239,68,68,0.3); }
+        .verdict-badge.suspicious { background:rgba(245,158,11,0.15); color:var(--yellow); border:1px solid rgba(245,158,11,0.3); }
+        .verdict-badge.safe       { background:rgba(34,197,94,0.12);  color:var(--green);  border:1px solid rgba(34,197,94,0.3); }
+        .verdict-dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+        .verdict-meta { font-size:13px; color:var(--muted); line-height:1.5; }
+
+        .flags-title { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; }
+        .flags-list { display:flex; flex-direction:column; gap:10px; }
+        .flag-item { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:8px; background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.12); }
+        .flag-icon { font-size:14px; flex-shrink:0; margin-top:1px; }
+        .flag-text { font-size:13px; color:#fca5a5; line-height:1.5; }
+        .no-flags { padding:20px; text-align:center; color:var(--green); font-size:14px; background:rgba(34,197,94,0.06); border-radius:8px; border:1px solid rgba(34,197,94,0.15); }
+
+        .email-meta { display:flex; flex-direction:column; gap:8px; margin-bottom:20px; }
+        .meta-row { display:flex; gap:12px; align-items:baseline; padding:8px 12px; background:rgba(255,255,255,0.03); border-radius:6px; }
+        .meta-key { font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; min-width:60px; font-family:'JetBrains Mono',monospace; }
+        .meta-val { font-size:13px; color:var(--text); word-break:break-all; }
+
+        .history-list { display:flex; flex-direction:column; }
+        .history-item { padding:14px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; }
+        .history-item:last-child { border-bottom:none; }
+        .h-score { font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:600; min-width:30px; text-align:center; }
+        .h-score.phishing   { color:var(--red); }
+        .h-score.suspicious { color:var(--yellow); }
+        .h-score.safe       { color:var(--green); }
+        .h-info { flex:1; min-width:0; }
+        .h-subject { font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .h-date    { font-size:11px; color:var(--muted); margin-top:2px; }
+        .h-badge   { font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px; letter-spacing:0.5px; text-transform:uppercase; flex-shrink:0; }
+        .h-badge.phishing   { background:rgba(239,68,68,0.15);  color:var(--red); }
+        .h-badge.suspicious { background:rgba(245,158,11,0.15); color:var(--yellow); }
+        .h-badge.safe       { background:rgba(34,197,94,0.12);  color:var(--green); }
+        .h-del { background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; transition:color 0.2s; }
+        .h-del:hover { color:var(--red); }
+        .empty-history { padding:48px 20px; text-align:center; color:var(--muted); font-size:13px; line-height:1.8; }
+
+        .btn-clear { background:none; border:1px solid var(--border); color:var(--muted); padding:6px 14px; border-radius:6px; font-size:12px; cursor:pointer; font-family:'Inter',sans-serif; transition:all 0.2s; }
+        .btn-clear:hover { border-color:var(--red); color:var(--red); }
+
+        @media(max-width:900px){ .container{ grid-template-columns:1fr; } header{ padding:0 20px; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <div class="logo-icon">🛡</div>
+        <div>
+            <div class="logo-text">PhishGuard</div>
+            <div class="logo-sub">Email Threat Analyzer</div>
+        </div>
+    </div>
+    <div class="header-tag">built by Ridwaan Ahmed</div>
+</header>
+
+<div class="container">
+<div>
+
+{% if result %}
+{% set vkey = 'phishing' if result.verdict == 'PHISHING' else ('suspicious' if result.verdict == 'SUSPICIOUS' else 'safe') %}
+{% set color = '#ef4444' if vkey == 'phishing' else ('#f59e0b' if vkey == 'suspicious' else '#22c55e') %}
+{% set circ = 251.2 %}
+{% set dash = (result.score / 100) * circ %}
+
+<div class="card result-card">
+    <div class="card-head"><span class="card-title">Scan Result</span></div>
+    <div class="card-body">
+
+        <div class="email-meta">
+            <div class="meta-row"><span class="meta-key">Subject</span><span class="meta-val">{{ result.subject or '(no subject)' }}</span></div>
+            <div class="meta-row"><span class="meta-key">From</span><span class="meta-val">{{ result.sender or '(unknown)' }}</span></div>
+        </div>
+
+        <div class="score-row">
+            <div class="score-ring">
+                <svg width="100" height="100" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="8"/>
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="{{ color }}" stroke-width="8"
+                        stroke-dasharray="{{ dash }} {{ circ }}" stroke-linecap="round"/>
+                </svg>
+                <div class="score-num">
+                    <span class="num" style="color:{{ color }}">{{ result.score }}</span>
+                    <span class="max">/100</span>
+                </div>
+            </div>
+            <div class="verdict-block">
+                <div class="verdict-badge {{ vkey }}">
+                    <span class="verdict-dot"></span>{{ result.verdict }}
+                </div>
+                <div class="verdict-meta">
+                    {% if vkey == 'phishing' %}High probability of phishing. Do not click any links or reply.
+                    {% elif vkey == 'suspicious' %}Multiple red flags detected. Treat with caution.
+                    {% else %}No major threats found. Still exercise general caution.{% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="flags-title">Threat Indicators</div>
+        {% if result.flags %}
+        <div class="flags-list">
+            {% for flag in result.flags %}
+            <div class="flag-item">
+                <span class="flag-icon">⚠</span>
+                <span class="flag-text">{{ flag }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="no-flags">✓ No suspicious indicators detected</div>
+        {% endif %}
+
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-head"><span class="card-title">Analyze an Email</span></div>
+    <div class="card-body">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('paste',this)">Paste Email</button>
+            <button class="tab"        onclick="switchTab('upload',this)">Upload .eml File</button>
+        </div>
+
+        <div id="tab-paste" class="tab-panel active">
+            <form method="POST" action="/scan" enctype="multipart/form-data">
+                <div class="field"><label>Sender (From)</label><input type="text" name="sender" placeholder="e.g. support@paypa1-secure.com"/></div>
+                <div class="field"><label>Subject Line</label><input type="text" name="subject" placeholder="e.g. Urgent: Verify Your Account Now"/></div>
+                <div class="field"><label>Email Body</label><textarea name="body" rows="8" placeholder="Paste the full email content here..."></textarea></div>
+                <button type="submit" class="btn-scan">🔍 &nbsp;Analyze Email</button>
+            </form>
+        </div>
+
+        <div id="tab-upload" class="tab-panel">
+            <form method="POST" action="/scan" enctype="multipart/form-data">
+                <div class="upload-wrapper">
+                    <div class="upload-area">
+                        <div class="icon">📎</div>
+                        <p><strong>Click to upload</strong> or drag & drop</p>
+                        <p style="margin-top:6px;font-size:12px;">.eml or .txt files · Max 2MB</p>
+                        <input type="file" name="file" accept=".eml,.txt" onchange="document.getElementById('fname').textContent=this.files[0]?.name||''"/>
+                    </div>
+                </div>
+                <p id="fname" style="font-size:13px;color:#818cf8;margin:10px 0 0 4px;min-height:18px;"></p>
+                <button type="submit" class="btn-scan" style="margin-top:16px;">🔍 &nbsp;Analyze File</button>
+            </form>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- HISTORY -->
+<div>
+<div class="card">
+    <div class="card-head">
+        <span class="card-title">Scan History</span>
+        {% if history %}
+        <form method="POST" action="/clear" style="margin:0;">
+            <button type="submit" class="btn-clear">Clear All</button>
+        </form>
+        {% endif %}
+    </div>
+    {% if history %}
+    <div class="history-list">
+        {% for row in history %}
+        {% set vkey = 'phishing' if row[5]=='PHISHING' else ('suspicious' if row[5]=='SUSPICIOUS' else 'safe') %}
+        <div class="history-item">
+            <span class="h-score {{ vkey }}">{{ row[4] }}</span>
+            <div class="h-info">
+                <div class="h-subject">{{ row[2] }}</div>
+                <div class="h-date">{{ row[1] }}</div>
+            </div>
+            <span class="h-badge {{ vkey }}">{{ row[5] }}</span>
+            <form method="POST" action="/delete/{{ row[0] }}" style="margin:0;">
+                <button class="h-del" title="Remove">✕</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-history">No scans yet.<br>Analyze an email to get started.</div>
+    {% endif %}
+</div>
+</div>
+
+</div>
+<script>
+function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    btn.classList.add('active');
+}
+</script>
+</body>
+</html>
